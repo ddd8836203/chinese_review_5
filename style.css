@@ -28,6 +28,7 @@
 
   --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --font-num: "Outfit", "Noto Sans TC", system-ui, sans-serif;
+  --font-scale: 1;
 }
 
 * { box-sizing: border-box; }
@@ -2349,5 +2350,210 @@ body.font-scale-lg .hw-story-seg-body { font-size: 24px; }
   background: #ffe4e6;
   border-color: #f43f5e;
   color: #9f1239;
+}
+
+/* =========================================================
+   FontScaleCore v1.0.0：--font-scale 閱讀與詳解縮放區 ＋ 護眼暖紙底 ＋ 列印防呆
+   ========================================================= */
+.nav-btn.nav-compact {
+  padding: 8px 12px;
+}
+@media (max-width: 640px) {
+  .nav-btn.nav-compact {
+    padding: 6px 8px;
+  }
+}
+
+.q-text,
+body.font-scale-lg .q-text {
+  font-size: calc(clamp(20px, 2.5vw, 25px) * var(--font-scale, 1));
+}
+.opt-btn,
+body.font-scale-lg .opt-btn {
+  font-size: calc(18px * var(--font-scale, 1));
+}
+.opt-text,
+body.font-scale-lg .opt-text {
+  font-size: calc(18.5px * var(--font-scale, 1));
+}
+.options-grid.multi-opts .opt-btn {
+  font-size: calc(16px * var(--font-scale, 1));
+}
+.options-grid.cloze-compact-grid .opt-btn {
+  font-size: calc(14.5px * var(--font-scale, 1));
+}
+.passage-body,
+body.font-scale-lg .passage-body {
+  font-size: calc(16.5px * var(--font-scale, 1));
+  line-height: 1.85;
+}
+.sub-q-stem,
+body.font-scale-lg .sub-q-stem {
+  font-size: calc(17px * var(--font-scale, 1));
+}
+.hw-stem-box,
+body.font-scale-lg .hw-stem-box {
+  font-size: calc(20px * var(--font-scale, 1));
+}
+.open-hw-stem-box,
+body.font-scale-lg .open-hw-stem-box {
+  font-size: calc(18.5px * var(--font-scale, 1));
+}
+.hw-story-seg-body,
+body.font-scale-lg .hw-story-seg-body {
+  font-size: calc(20px * var(--font-scale, 1));
+}
+.hw-inline-blank .hw-ans {
+  font-size: calc(22px * var(--font-scale, 1));
+}
+.open-hw-rubric h4,
+.open-hw-samples h4 {
+  font-size: calc(15px * var(--font-scale, 1));
+}
+.open-hw-rubric ul,
+.open-hw-sample-item {
+  font-size: calc(15px * var(--font-scale, 1));
+  line-height: 1.75;
+}
+.box h4 {
+  font-size: calc(15px * var(--font-scale, 1));
+}
+.box p {
+  font-size: calc(16px * var(--font-scale, 1));
+}
+.box.final .ans {
+  font-size: calc(24px * var(--font-scale, 1));
+}
+.box.steps ol {
+  font-size: calc(17px * var(--font-scale, 1));
+}
+.exp-4d-grid .exp-row h4 {
+  font-size: calc(14.5px * var(--font-scale, 1));
+}
+.exp-4d-grid .exp-purpose > div,
+.d2-steps,
+.d2-insight,
+.d3-list {
+  font-size: calc(14.5px * var(--font-scale, 1));
+  line-height: 1.7;
+}
+.vis-title,
+.rad-mean,
+.traffic-row,
+.flow-txt,
+.sub-q-ans-row,
+.sub-q-details summary {
+  font-size: calc(13.5px * var(--font-scale, 1));
+}
+.rad-part,
+.flow-lbl {
+  font-size: calc(12px * var(--font-scale, 1));
+}
+.ext-3e-box summary {
+  font-size: calc(14.5px * var(--font-scale, 1));
+}
+.ext-3e-body,
+.ext-sec h5 {
+  font-size: calc(14px * var(--font-scale, 1));
+  line-height: 1.7;
+}
+.err-item .q-mini {
+  font-size: calc(17px * var(--font-scale, 1));
+  line-height: 1.7;
+}
+.review-q-text {
+  font-size: calc(16px * var(--font-scale, 1));
+}
+
+/* 防水平溢位保護 */
+.q-card,
+.sub-q-card,
+.hw-story-seg,
+.exp-4d-grid .exp-row,
+.ext-3e-box,
+.err-item {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.q-text,
+.opt-text,
+.passage-body,
+.sub-q-stem,
+.hw-stem-box,
+.open-hw-stem-box,
+.hw-story-seg-body,
+.open-hw-rubric ul,
+.open-hw-sample-item,
+.box.steps ol,
+.exp-4d-grid .exp-purpose > div,
+.d2-steps,
+.d2-insight,
+.d3-list,
+.ext-3e-body,
+.err-item .q-mini,
+.review-q-text {
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* 護眼暖紙底 */
+body.warm-paper {
+  --bg: #f6efe0;
+  --card: #fcf7eb;
+  --card-solid: #fcf7eb;
+  --line: #e2d5b5;
+  --ink: #24211b;
+  --ink-2: #4a4336;
+  --ink-3: #786f5e;
+  background: var(--bg);
+  color: var(--ink);
+}
+body.warm-paper .topbar {
+  background: rgba(246, 239, 224, 0.92);
+  border-bottom-color: rgba(180, 158, 114, 0.35);
+}
+body.warm-paper .bg-blobs {
+  opacity: 0.28;
+}
+body.warm-paper .box,
+body.warm-paper .sub-q-card,
+body.warm-paper .hw-story-seg,
+body.warm-paper .opt-btn,
+body.warm-paper .err-item,
+body.warm-paper .review-item,
+body.warm-paper .quiz-grid-drawer,
+body.warm-paper .user-modal-panel,
+body.warm-paper .user-switcher-bar,
+body.warm-paper .exam-school-tabs-wrap,
+body.warm-paper .open-hw-sample-item,
+body.warm-paper .radical-card,
+body.warm-paper .flow-node,
+body.warm-paper .traffic-row {
+  background: var(--card-solid);
+}
+body.warm-paper .passage-pane,
+body.warm-paper .sub-q-details,
+body.warm-paper .exp-4d-grid .exp-visual,
+body.warm-paper .feedback {
+  background: #f5ecd8;
+}
+body.warm-paper .hw-stem-box {
+  background: linear-gradient(145deg, #fbf4e2, #f7e9c6);
+}
+body.warm-paper .open-hw-stem-box {
+  background: linear-gradient(145deg, #fbf4e2, #efe6cf);
+}
+
+/* 列印保護：強制鎖回 100% 字級與純白底 */
+@media print {
+  :root {
+    --font-scale: 1 !important;
+  }
+  html, body, body.warm-paper {
+    background: #ffffff !important;
+    --bg: #ffffff;
+    --card: #ffffff;
+    --card-solid: #ffffff;
+  }
 }
 

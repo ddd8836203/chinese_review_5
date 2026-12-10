@@ -6,7 +6,17 @@ const STORAGE_PREFIX = 'g5_chinese_';
 const ACTIVE_USER_KEY = 'g5_chinese_active_user';
 const CLOUD_SYNC_URL_KEY = 'g5_chinese_firebase_db_url';
 const FONT_SCALE_KEY = 'g5_chinese_font_scale';
+const WARM_PAPER_KEY = 'g5_chinese_warm_paper';
 const DEFAULT_FIREBASE_DB_URL = 'https://math-review-6-default-rtdb.asia-southeast1.firebasedatabase.app';
+let fontCtrl = null;
+
+function normalizeLegacyFontScaleState(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (s === 'lg' || s === 'large' || s === 'xl') return 'lg';
+  const n = parseFloat(s);
+  if (Number.isFinite(n) && n >= 1.25) return 'lg';
+  return 'normal';
+}
 
 const USERS = [
   { id: 'hugo',  name: 'HUGO',   role: '正式學員', icon: '🦁', color: '#5b4bdb', bg: '#ede9fe', isTest: false },
@@ -55,7 +65,7 @@ const state = {
   answers: {},          // qId -> { result: 'ok'|'slow'|'bad', selectedOptionText, pendingOptIdx, revealed, wrongBlanks: [] }
   groupRevealed: {},    // passageId -> boolean
   passageCollapsed: false,
-  fontScale: localStorage.getItem(FONT_SCALE_KEY) || 'normal', // 'normal' | 'lg'
+  fontScale: normalizeLegacyFontScaleState(localStorage.getItem(FONT_SCALE_KEY)), // 'normal' | 'lg'
   optionOrders: {},     // qId -> options array
   imgModeQuestions: {}, // qId -> boolean
   sessionHistory: [],
@@ -455,13 +465,33 @@ function getPassageObj(q) {
   return getCleanPassages()[q.passageId] || null;
 }
 
-function applyFontScale() {
-  if (typeof document !== 'undefined' && document.body && document.body.classList) {
-    document.body.classList.toggle('font-scale-lg', state.fontScale === 'lg');
+function syncFontToggleButton() {
+  if (typeof document === 'undefined') return;
+  const fontBtn = document.getElementById('btn-toggle-font-scale');
+  if (fontBtn) {
+    const pct = Math.round((fontCtrl ? fontCtrl.getScale() : (state.fontScale === 'lg' ? 1.3 : 1)) * 100);
+    fontBtn.textContent = `🔤 字級 ${pct}%`;
   }
 }
 
+function applyFontScale() {
+  if (fontCtrl && typeof fontCtrl.getScale === 'function') {
+    state.fontScale = fontCtrl.getScale() >= 1.25 ? 'lg' : 'normal';
+    fontCtrl.apply();
+  } else if (typeof document !== 'undefined' && document.body && document.body.classList) {
+    document.body.classList.toggle('font-scale-lg', state.fontScale === 'lg');
+  }
+  syncFontToggleButton();
+}
+
 function toggleFontScale() {
+  if (fontCtrl && typeof fontCtrl.setScale === 'function') {
+    const nextVal = fontCtrl.getScale() >= 1.25 ? 1 : 1.3;
+    fontCtrl.setScale(nextVal, true);
+    state.fontScale = fontCtrl.getScale() >= 1.25 ? 'lg' : 'normal';
+    syncFontToggleButton();
+    return;
+  }
   state.fontScale = state.fontScale === 'lg' ? 'normal' : 'lg';
   try { localStorage.setItem(FONT_SCALE_KEY, state.fontScale); } catch (e) {}
   applyFontScale();
@@ -2227,7 +2257,7 @@ function renderQuizQuestion() {
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-font-scale" title="切換閱讀字體大小">
-              ${state.fontScale === 'lg' ? '🔤 標準字' : '🔤 放大字'}
+              🔤 字級 ${Math.round((fontCtrl ? fontCtrl.getScale() : (state.fontScale === 'lg' ? 1.3 : 1)) * 100)}%
             </button>
             ${groupExamImg ? `
               <button type="button" class="btn-crop-toggle ${inImgMode ? 'active' : ''}" id="btn-crop-toggle">
@@ -3783,6 +3813,28 @@ function checkDeepLinkOnLoad() {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
+  let rawLegacyScale = null;
+  try { rawLegacyScale = localStorage.getItem(FONT_SCALE_KEY); } catch (e) {}
+  if (window.FontScaleCore && typeof window.FontScaleCore.init === 'function') {
+    fontCtrl = window.FontScaleCore.init({
+      triggerId: 'nav-font',
+      labelId: 'nav-font-label',
+      storageKey: 'g5_chinese_font_scale',
+      warmKey: 'g5_chinese_warm_paper',
+      tabletDefault: 1.15,
+      desktopDefault: 1,
+      legacyLgClass: 'font-scale-lg',
+      showToast,
+      onChange: ({ scale }) => {
+        state.fontScale = scale >= 1.25 ? 'lg' : 'normal';
+        syncFontToggleButton();
+      }
+    });
+    if (rawLegacyScale === 'lg' || rawLegacyScale === 'normal') {
+      fontCtrl.setScale(fontCtrl.getScale(), false);
+    }
+    state.fontScale = fontCtrl.getScale() >= 1.25 ? 'lg' : 'normal';
+  }
   applyFontScale();
   updateNavUserUI();
   updateNavBadge();
