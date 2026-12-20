@@ -61,6 +61,8 @@ const state = {
   currentTopicId: null,
   quizQuestions: [],
   quizIndex: 0,
+  drawerOpen: false,
+  boardSortMode: (typeof window !== 'undefined' && window.BoardSortCore ? window.BoardSortCore.loadMode('g5_chinese_board_sort', 'id') : 'id'),
   resumeTargetIdx: null,
   answers: {},          // qId -> { result: 'ok'|'slow'|'bad', selectedOptionText, pendingOptIdx, revealed, wrongBlanks: [] }
   groupRevealed: {},    // passageId -> boolean
@@ -583,8 +585,10 @@ function expandPassageGroupInSession(passageId) {
   });
   if (!inserted) filtered.push(...fullGroup);
 
-  state.quizQuestions = filtered;
-  state.quizIndex = filtered.findIndex(x => x.passageId === passageId);
+  state.quizQuestions = (typeof window !== 'undefined' && window.BoardSortCore)
+    ? window.BoardSortCore.attachOrigNo(filtered)
+    : filtered;
+  state.quizIndex = state.quizQuestions.findIndex(x => x.passageId === passageId);
   state.groupRevealed[passageId] = false;
   state.passageCollapsed = false;
   renderQuizQuestion();
@@ -1435,6 +1439,30 @@ function renderDashboardView() {
   }
 }
 
+function getBoardSortOpts() {
+  const ccMap = getCorrectCounts();
+  const ecMap = getErrorCounts();
+  const slowSet = new Set(getSlowIds());
+  return {
+    getStats: q => ({
+      ok: (q && ccMap[q.id]) || 0,
+      err: (q && ecMap[q.id]) || 0,
+      slow: (q && slowSet.has(q.id)) ? 1 : 0
+    }),
+    getId: q => (q ? q.id : null),
+    getGroupKey: q => (q && q.passageId) || null
+  };
+}
+
+function prepareSortedQuizQuestions(questions) {
+  const list = Array.isArray(questions) ? questions : [];
+  if (typeof window !== 'undefined' && window.BoardSortCore) {
+    const tagged = window.BoardSortCore.attachOrigNo(list, { force: true });
+    return window.BoardSortCore.sortItems(tagged, state.boardSortMode, getBoardSortOpts());
+  }
+  return list;
+}
+
 // ============================================================================
 // 4. 作答頁 (Quiz View) — 支援三態回饋、逐字點擊批改、快速跳題、考卷原圖切換
 // ============================================================================
@@ -1512,13 +1540,14 @@ function startQuiz(mode, unitId = null, schoolFilter = null) {
     return;
   }
 
-  pool = orderPassageGroupsInPool(pool);
+  pool = prepareSortedQuizQuestions(orderPassageGroupsInPool(pool));
 
   state.quizMode = mode;
   state.currentUnitId = nextUnitId;
   state.currentTopicId = nextTopicId;
   state.quizQuestions = pool;
   state.quizIndex = 0;
+  state.drawerOpen = false;
   state.answers = {};
   state.groupRevealed = {};
   state.passageCollapsed = false;
@@ -1538,7 +1567,7 @@ function startQuiz(mode, unitId = null, schoolFilter = null) {
       ? `TOPIC_${unitId}_${unitId === 'IDM' ? state.idiomSubFilter : 'ALL'}` + diffSuffix
       : null;
   const saved = progKey ? progMap[progKey] : null;
-  state.resumeTargetIdx = (saved && saved.index > 0 && saved.index < pool.length) ? saved.index : null;
+  state.resumeTargetIdx = (state.boardSortMode === 'id' && saved && saved.index > 0 && saved.index < pool.length) ? saved.index : null;
 
   pool.forEach(q => {
     if (q.type === 'mcq' && Array.isArray(q.options)) {
@@ -1860,9 +1889,9 @@ function renderQuizQuestion() {
   if (state.quizMode === 'unit' && state.currentUnitId) {
     const curSch = isExamUnitId(state.currentUnitId) ? getSelectedSchool(state.currentUnitId) : 'ALL';
     const saveKey = curSch !== 'ALL' ? `${state.currentUnitId}_${curSch}` : state.currentUnitId;
-    saveUnitProgress(saveKey, group.startIdx);
+    if (state.boardSortMode === 'id') saveUnitProgress(saveKey, group.startIdx);
   } else if (state.quizMode === 'topic' && state.currentTopicId) {
-    saveUnitProgress(`TOPIC_${state.currentTopicId}_${state.currentTopicId === 'IDM' ? state.idiomSubFilter : 'ALL'}`, group.startIdx);
+    if (state.boardSortMode === 'id') saveUnitProgress(`TOPIC_${state.currentTopicId}_${state.currentTopicId === 'IDM' ? state.idiomSubFilter : 'ALL'}`, group.startIdx);
   }
 
   // 記錄本題（或題組各子題）開始思考時間戳
@@ -1931,7 +1960,7 @@ function renderQuizQuestion() {
   }
 
   // 斷點續考提示條
-  const resumeBarHtml = (state.resumeTargetIdx && idx === 0) ? `
+  const resumeBarHtml = (state.boardSortMode === 'id' && state.resumeTargetIdx && idx === 0) ? `
     <div class="resume-hint-bar">
       <span>📌 上次練習記錄進行到 <b>第 ${state.resumeTargetIdx + 1} 題</b></span>
       <button type="button" class="btn-jump-resume" id="btn-resume-jump" data-resume-idx="${state.resumeTargetIdx}">
@@ -1943,6 +1972,9 @@ function renderQuizQuestion() {
   // 題號速跳抽屜盤（3 數字 ＋ 淨錯誤深淺色階，固定尺寸不變大）
   const ecMap = getErrorCounts();
   const ccMap = getCorrectCounts();
+  const boardSortToolbarHtml = (typeof window !== 'undefined' && window.BoardSortCore)
+    ? window.BoardSortCore.renderToolbarHtml(state.boardSortMode)
+    : '';
 
   const drawerBtnsHtml = state.quizQuestions.map((item, i) => {
     const a = state.answers[item.id];
@@ -1963,11 +1995,12 @@ function renderQuizQuestion() {
       else if (netErr <= -1) heatCls = 'heat-ok-light';
     }
 
+    const origNo = item._origNo || (i + 1);
     return `
-      <button type="button" class="drawer-q-btn ${heatCls} ${curCls}" data-jump-idx="${i}" title="第 ${i + 1} 題：答對 ${okCnt} 次 · 答錯 ${errCnt} 次 (淨錯 ${netErr})">
+      <button type="button" class="drawer-q-btn ${heatCls} ${curCls}" data-jump-idx="${i}" title="第 ${origNo} 題：答對 ${okCnt} 次 · 答錯 ${errCnt} 次 (淨錯 ${netErr})">
         ${okCnt > 0 ? `<span class="q-badge-ok">${okCnt}</span>` : ''}
         ${errCnt > 0 ? `<span class="q-badge-bad">${errCnt}</span>` : ''}
-        <span class="q-num-center">${i + 1}</span>
+        <span class="q-num-center">${origNo}</span>
       </button>
     `;
   }).join('');
@@ -2236,7 +2269,7 @@ function renderQuizQuestion() {
         </div>
       </div>
 
-      <div id="quiz-grid-drawer" class="quiz-grid-drawer" style="display: none;">
+      <div id="quiz-grid-drawer" class="quiz-grid-drawer" style="display: ${state.drawerOpen ? 'block' : 'none'};">
         <div class="grid-drawer-head">
           <div class="drawer-legend-bar">
             <span class="leg-item"><b class="leg-dot ok"></b> 綠小字=答對次數</span>
@@ -2245,6 +2278,7 @@ function renderQuizQuestion() {
           </div>
           <button type="button" class="btn-close-drawer" id="btn-close-drawer">✕</button>
         </div>
+        ${boardSortToolbarHtml}
         <div class="drawer-q-grid">${drawerBtnsHtml}</div>
       </div>
 
@@ -2340,16 +2374,42 @@ function renderQuizQuestion() {
 
   // 綁定題號抽屜
   const toggleDrawer = () => {
+    state.drawerOpen = !state.drawerOpen;
     const d = document.getElementById('quiz-grid-drawer');
-    if (d) d.style.display = d.style.display === 'none' ? 'block' : 'none';
+    if (d) d.style.display = state.drawerOpen ? 'block' : 'none';
   };
   document.getElementById('btn-toggle-drawer').onclick = toggleDrawer;
   document.getElementById('btn-bottom-drawer').onclick = toggleDrawer;
-  document.getElementById('btn-close-drawer').onclick = toggleDrawer;
+  document.getElementById('btn-close-drawer').onclick = () => {
+    state.drawerOpen = false;
+    const d = document.getElementById('quiz-grid-drawer');
+    if (d) d.style.display = 'none';
+  };
+
+  const drawerEl = document.getElementById('quiz-grid-drawer');
+  if (drawerEl && typeof window !== 'undefined' && window.BoardSortCore) {
+    window.BoardSortCore.bindToolbar(drawerEl, (mode) => {
+      const curQ = state.quizQuestions[state.quizIndex];
+      const curId = curQ ? curQ.id : null;
+      state.boardSortMode = window.BoardSortCore.saveMode('g5_chinese_board_sort', mode);
+      const tracked = window.BoardSortCore.reorderAndTrack(
+        state.quizQuestions,
+        state.boardSortMode,
+        curId,
+        getBoardSortOpts()
+      );
+      state.quizQuestions = tracked.list;
+      state.quizIndex = tracked.newIndex;
+      state.drawerOpen = true;
+      renderQuizQuestion();
+      showToast(window.BoardSortCore.getModeToast(state.boardSortMode));
+    });
+  }
 
   app.querySelectorAll('[data-jump-idx]').forEach(btn => {
     btn.onclick = () => {
       state.quizIndex = parseInt(btn.getAttribute('data-jump-idx'), 10);
+      state.drawerOpen = false;
       renderQuizQuestion();
     };
   });
@@ -2986,8 +3046,9 @@ function renderErrorBookView(filterUnit = null, filterTopic = null) {
       const qId = btn.getAttribute('data-retry-q');
       const q = bank.find(x => x.id === qId);
       if (q) {
-        state.quizQuestions = [q];
+        state.quizQuestions = prepareSortedQuizQuestions([q]);
         state.quizIndex = 0;
+        state.drawerOpen = false;
         state.quizMode = 'error_book';
         state.currentUnitId = q.lessonId;
         state.currentTopicId = null;
@@ -3855,7 +3916,7 @@ function checkDeepLinkOnLoad() {
   }
 
   if (resolved.items && resolved.items.length > 0) {
-    const matched = orderPassageGroupsInPool(resolved.items);
+    const matched = prepareSortedQuizQuestions(orderPassageGroupsInPool(resolved.items));
     if (matched.length > 0) {
       window.history.replaceState({}, document.title, window.location.pathname);
       const isErrSheet = resolved.modeParam === 'error_book';
@@ -3866,6 +3927,7 @@ function checkDeepLinkOnLoad() {
       state.currentUnitId = null;
       state.quizQuestions = matched;
       state.quizIndex = 0;
+      state.drawerOpen = false;
       state.answers = {};
       state.groupRevealed = {};
       state.passageCollapsed = false;
